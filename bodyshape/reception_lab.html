@@ -1,0 +1,951 @@
+<title>Reception Lab</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: broadcast analysis desk. Reception list | pitch + transport + angle trace | clip card + live selection stats */
+:root {
+  --bg: #eef1ee;          /* desk */
+  --panel: #fbfcfa;       /* cards */
+  --ink: #17201b;         /* primary text */
+  --ink-2: #4b5650;       /* secondary text */
+  --muted: #7c8781;
+  --line: #d6ddd8;
+  --chip: #e3e9e4;
+  --focus: #1b6fd1;
+  --fwd: #2a78d6;  --half: #e2622b;  --back: #14a16f;   /* the three body shapes */
+  --good: #14804f; --bad: #c2412d;
+  --display: "Barlow Condensed", "Arial Narrow", "Roboto Condensed", sans-serif;
+  --body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #111613; --panel: #18201b; --ink: #e8eee9; --ink-2: #b2bdb6; --muted: #86928b; --line: #2b3630; --chip: #24302a;
+  --focus: #6aa8f0; --fwd: #4b94ea; --half: #f07a45; --back: #2fbd88; --good: #4cc48a; --bad: #ef7a66; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #111613; --panel: #18201b; --ink: #e8eee9; --ink-2: #b2bdb6; --muted: #86928b; --line: #2b3630; --chip: #24302a;
+  --focus: #6aa8f0; --fwd: #4b94ea; --half: #f07a45; --back: #2fbd88; --good: #4cc48a; --bad: #ef7a66; color-scheme: dark }
+* { box-sizing: border-box }
+body { background: var(--bg); color: var(--ink); font: 14px/1.45 var(--body); margin: 0;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 14px 24px }
+h1, h2, h3 { font-family: var(--display); font-weight: 600; letter-spacing: .01em; margin: 0; text-wrap: balance }
+.top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 18px; margin-bottom: 12px }
+.top h1 { font-size: 30px; line-height: 1 }
+.top p { margin: 0; color: var(--ink-2) }
+.legend { display: flex; gap: 12px; margin-left: auto; flex-wrap: wrap; font-size: 13px; color: var(--ink-2) }
+.legend span { display: inline-flex; align-items: center; gap: 6px }
+.dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; flex: none }
+.desk { display: grid; grid-template-columns: 290px minmax(0, 1fr) 300px; gap: 14px; align-items: start }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px; min-width: 0 }
+.eyebrow { font: 600 11px/1 var(--body); text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin: 0 0 8px }
+/* filters + list */
+.filters { display: grid; gap: 8px; margin-bottom: 10px }
+.chips { display: flex; gap: 6px; flex-wrap: wrap }
+.chip { border: 1px solid var(--line); background: var(--chip); color: var(--ink); border-radius: 999px; padding: 4px 10px;
+  font: 500 12.5px var(--body); cursor: pointer; display: inline-flex; gap: 6px; align-items: center }
+.chip[aria-pressed="false"] { background: transparent; color: var(--muted) }
+.chip[aria-pressed="false"] .dot { opacity: .35 }
+.row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px }
+select, input[type="search"] { width: 100%; font: 13px var(--body); color: var(--ink); background: var(--panel);
+  border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; min-width: 0 }
+button:focus-visible, select:focus-visible, input:focus-visible, .item:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px }
+.count { font: 12px var(--mono); color: var(--muted); display: flex; justify-content: space-between }
+.list { max-height: 560px; overflow-y: auto; margin: 6px -6px 0; padding: 0 2px; display: grid; gap: 2px }
+.item { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 6px 6px;
+  border-radius: 6px; cursor: pointer; border: 1px solid transparent; background: none; text-align: left; color: var(--ink); font: inherit }
+.item:hover { background: var(--chip) }
+.item[aria-current="true"] { background: var(--chip); border-color: var(--line) }
+.item .t { font: 12px var(--mono); color: var(--muted); font-variant-numeric: tabular-nums }
+.item .n { white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.item .n small { color: var(--muted); font-size: 12px }
+.angle-pill { font: 500 12px var(--mono); padding: 2px 7px; border-radius: 999px; color: #fff; font-variant-numeric: tabular-nums }
+/* stage */
+.stage { display: grid; gap: 10px; min-width: 0 }
+.pitch-wrap { position: relative; border-radius: 10px; overflow: hidden; background: #2d6a44; aspect-ratio: 40 / 26; max-width: 100% }
+canvas { display: block; width: 100%; height: 100% }
+.hud { position: absolute; left: 10px; top: 10px; display: flex; gap: 8px; flex-wrap: wrap; pointer-events: none }
+.hud .tag { background: rgba(10, 20, 14, .72); color: #f2f6f3; font: 600 15px var(--display); letter-spacing: .03em; padding: 4px 9px; border-radius: 5px }
+.hud .big { font-size: 22px }
+.view-toggle { position: absolute; right: 10px; top: 10px }
+.view-toggle button { background: rgba(10, 20, 14, .72); color: #f2f6f3; border: 0; border-radius: 5px; padding: 6px 10px; font: 500 12px var(--body); cursor: pointer }
+.transport { display: grid; grid-template-columns: auto auto auto minmax(0, 1fr) auto auto; gap: 8px; align-items: center }
+.btn { background: var(--chip); border: 1px solid var(--line); color: var(--ink); border-radius: 6px; height: 32px; min-width: 34px;
+  padding: 0 10px; font: 500 13px var(--body); cursor: pointer }
+.btn.primary { background: var(--ink); color: var(--panel); border-color: var(--ink); min-width: 64px }
+input[type="range"] { width: 100%; accent-color: var(--ink) }
+.clock { font: 500 13px var(--mono); min-width: 92px; text-align: right; font-variant-numeric: tabular-nums }
+.trace svg { width: 100%; height: auto; display: block }
+.hint { color: var(--muted); font-size: 12px; margin: 4px 0 0 }
+/* right column */
+.facts { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 5px 12px; margin: 0; font-size: 13.5px }
+.facts dt { color: var(--muted) }
+.facts { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) }
+.facts dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums }
+.headline { display: flex; align-items: baseline; gap: 10px; margin: 2px 0 10px }
+.headline .deg { font: 700 44px/1 var(--display); font-variant-numeric: tabular-nums }
+.headline .shape { font: 600 18px var(--display) }
+.sub { margin: -4px 0 12px; color: var(--ink-2); font-size: 13px }
+.outcomes { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px }
+.flag { font-size: 12px; padding: 3px 8px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted) }
+.flag.yes { color: var(--good); border-color: currentColor }
+.flag.bad { color: var(--bad); border-color: currentColor }
+.side { display: grid; gap: 14px; min-width: 0 }
+.bars { display: grid; gap: 12px }
+.bars h3 { font-size: 16px; margin-bottom: 4px }
+.bar { display: grid; grid-template-columns: 96px minmax(0, 1fr) 70px; gap: 8px; align-items: center; font-size: 12.5px }
+.bar .track { height: 12px; background: var(--chip); border-radius: 3px; overflow: hidden }
+.bar .fill { display: block; height: 100%; border-radius: 3px }
+.bar .v { font: 12px var(--mono); text-align: right; color: var(--ink-2); font-variant-numeric: tabular-nums }
+.note { color: var(--muted); font-size: 12px; margin: 8px 0 0 }
+.empty { color: var(--muted); padding: 18px 6px; text-align: center }
+@media (max-width: 1180px) { .desk { grid-template-columns: 260px minmax(0, 1fr) } .side { grid-column: 1 / -1; grid-template-columns: 1fr 1fr } }
+@media (max-width: 760px) {
+  .desk { grid-template-columns: minmax(0, 1fr) } .side { grid-template-columns: minmax(0, 1fr) }
+  .list { max-height: 240px } .legend { margin-left: 0 }
+  .view-toggle { top: auto; bottom: 10px; max-width: calc(100% - 20px) } .hint3d { display: none }
+  .hud .tag { font-size: 13px } .hud .big { font-size: 16px }
+  .transport { grid-template-columns: auto auto auto minmax(0, 1fr); } .transport .clock, .transport select { grid-column: span 2 } }
+@media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto } }
+/* 3D replay, uncertainty, what-if and training plan */
+.view-toggle { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; max-width: 60% }
+.view-toggle button[aria-pressed="true"] { background: #f2f6f3; color: #10180f }
+.pitch-wrap.is3d { cursor: grab; touch-action: none }
+.pitch-wrap.is3d:active { cursor: grabbing }
+.hint3d { position: absolute; left: 10px; bottom: 10px; color: rgba(242,246,243,.85); font-size: 12px; pointer-events: none;
+  background: rgba(10,20,14,.55); padding: 3px 8px; border-radius: 5px }
+.conf { margin: -2px 0 12px }
+.conf .stack { display: flex; height: 10px; border-radius: 3px; overflow: hidden; background: var(--chip) }
+.conf .stack span { display: block; height: 100% }
+.conf p { margin: 5px 0 0; font-size: 12.5px; color: var(--ink-2) }
+.whatif label { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; color: var(--ink-2); margin: 4px 0 2px }
+.whatif output { font: 500 13px var(--mono); color: var(--ink) }
+.whatif .chips { margin: 8px 0 10px }
+.duo { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 8px 0 }
+.duo div { background: var(--chip); border-radius: 8px; padding: 8px 10px }
+.duo small { display: block; color: var(--muted); font-size: 11.5px }
+.duo b { font: 700 28px/1.1 var(--display); font-variant-numeric: tabular-nums }
+.delta-up { color: var(--good) } .delta-down { color: var(--bad) }
+.plan-head { display: flex; gap: 10px; align-items: center; justify-content: space-between; flex-wrap: wrap; margin-bottom: 8px }
+.plan-head select { width: auto }
+.drills { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 10px }
+.drill { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; min-width: 0 }
+.drill h3 { font-size: 18px; margin-bottom: 2px }
+.drill .side-tag { font: 600 11px var(--body); text-transform: uppercase; letter-spacing: .08em }
+.drill .side-tag.att { color: var(--fwd) } .drill .side-tag.def { color: #b58a00 }
+.drill p { margin: 6px 0; font-size: 13px }
+.drill ul { margin: 4px 0 6px; padding-left: 18px; font-size: 13px }
+.drill .kpi { font-weight: 600 }
+.drill .ex { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px }
+/* app shell: intro stories, defensive picture, loading */
+.intro { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 2fr); gap: 16px; align-items: center; margin-bottom: 14px; position: relative; padding-right: 40px }
+.intro h2 { font-size: 26px; line-height: 1.1; margin: 2px 0 6px }
+.intro p { margin: 0; color: var(--ink-2) }
+.stories { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px }
+.story { text-align: left; background: var(--chip); border: 1px solid var(--line); border-radius: 10px; padding: 12px; cursor: pointer;
+  color: var(--ink); font: inherit; display: grid; gap: 4px; align-content: start; min-width: 0 }
+.story:hover { border-color: var(--ink-2) }
+.story b { font: 700 30px/1 var(--display); font-variant-numeric: tabular-nums }
+.story span { font-size: 13px; color: var(--ink-2) }
+.story em { font-style: normal; font-weight: 600; font-size: 13px; color: var(--focus) }
+.intro .close { position: absolute; top: 6px; right: 8px; width: 28px; height: 28px; background: none; border: 0; font-size: 20px; color: var(--muted); cursor: pointer }
+.defence { margin-top: 14px }
+.defence-grid { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 16px }
+.defence svg { width: 100%; height: auto; display: block }
+.tbl { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums }
+.tbl th { text-align: right; font-weight: 600; color: var(--muted); font-size: 11.5px; text-transform: uppercase; letter-spacing: .04em; padding: 4px 6px; border-bottom: 1px solid var(--line) }
+.tbl td { text-align: right; padding: 6px; border-bottom: 1px solid var(--line) }
+.tbl th:first-child, .tbl td:first-child { text-align: left }
+.flash { animation: flash 1.4s ease 1 }
+@keyframes flash { 0%, 60% { box-shadow: 0 0 0 3px var(--focus) } 100% { box-shadow: 0 0 0 0 transparent } }
+.loading { color: var(--muted); padding: 18px 6px; text-align: center }
+@media (max-width: 1000px) { .intro { grid-template-columns: minmax(0, 1fr) } .defence-grid { grid-template-columns: minmax(0, 1fr) } }
+@media (max-width: 640px) { .stories { grid-template-columns: minmax(0, 1fr) } .story b { font-size: 24px } }
+@media (prefers-reduced-motion: reduce) { .flash { animation: none } }
+</style>
+
+<header class="top">
+  <h1>Reception Lab</h1>
+  <p>How goal-side marking closes the receiver, and what their body shape decides next · SkillCorner body pose, A-League 2024/25</p>
+  <div class="legend" aria-label="Body shape colours">
+    <span><i class="dot" style="background:var(--fwd)"></i>Facing forward &lt;60°</span>
+    <span><i class="dot" style="background:var(--half)"></i>Half-turned 60–120°</span>
+    <span><i class="dot" style="background:var(--back)"></i>Back to goal &gt;120°</span>
+    <span><i class="dot" style="background:#e0b400"></i>Goal-side marker</span>
+  </div>
+</header>
+
+<section class="card intro" id="intro" aria-label="Start here">
+  <div>
+    <p class="eyebrow">Start here</p>
+    <h2>Close down the receiver</h2>
+    <p id="introText">Every pass reception from two A-League matches, with the receiver's and the marker's real body pose. Pick a story, or browse below.</p>
+  </div>
+  <div class="stories">
+    <button type="button" class="story" data-story="mark"><b id="stMark">–</b><span id="stMarkTxt">of receivers turn their back on goal when a goal-side marker is within 3 m</span><em>Watch from behind the marker →</em></button>
+    <button type="button" class="story" data-story="open"><b id="stOpen">–</b><span id="stOpenTxt">forward play when half-turned, against back to goal</span><em>Watch a half-turned reception in 3D →</em></button>
+    <button type="button" class="story" data-story="whatif"><b>What if?</b><span>Move the marker or turn the receiver, and the chance of a forward play is re-predicted</span><em>Try it on a real reception →</em></button>
+  </div>
+  <button type="button" class="close" id="introClose" aria-label="Hide the introduction">×</button>
+</section>
+
+<main class="desk">
+  <section class="card" aria-label="Receptions">
+    <p class="eyebrow">Receptions</p>
+    <div class="filters">
+      <div class="chips" id="shapeChips"></div>
+      <div class="row2">
+        <select id="fPressure" aria-label="Pressure"><option value="">Any pressure</option><option value="free">No / low pressure</option><option value="pressured">Medium+ pressure</option></select>
+        <select id="fOutcome" aria-label="What happened next"><option value="">Any outcome</option><option value="forward">Played forward</option><option value="beat">Beat an opponent</option><option value="lost">Lost the ball</option><option value="safe">Kept it, not forward</option></select>
+        <select id="fMatch" aria-label="Match"><option value="">Both matches</option></select>
+        <select id="fPos" aria-label="Position"><option value="">Any position</option></select>
+      </div>
+      <div class="row2">
+        <select id="fMark" aria-label="Goal-side marking"><option value="">Any marking</option><option value="tight">Tight marker (&lt;3 m)</option><option value="near">Marker 3–8 m</option><option value="free">No marker within 8 m</option></select>
+        <select id="fConf" aria-label="Label confidence"><option value="">Any confidence</option><option value="sure">Shape label ≥ 95% sure</option><option value="unsure">Borderline (&lt; 80% sure)</option></select>
+      </div>
+      <input type="search" id="fSearch" placeholder="Search player or team" aria-label="Search player or team">
+      <div class="row2">
+        <select id="fSort" aria-label="Sort"><option value="time">Sort: match time</option><option value="angle">Sort: angle, high to low</option><option value="open">Sort: turned most in last second</option></select>
+        <button class="btn" id="randomBtn" type="button">Random</button>
+      </div>
+    </div>
+    <div class="count"><span id="countLabel">0 receptions</span><span>↑ ↓ to browse</span></div>
+    <div class="list" id="list" role="listbox" aria-label="Reception list"><p class="loading">Loading receptions…</p></div>
+  </section>
+
+  <section class="stage" aria-label="Replay">
+    <div class="pitch-wrap" id="pitchWrap">
+      <canvas id="pitch" aria-label="Replay of the selected reception"></canvas>
+      <div class="hud"><span class="tag" id="hudTime">−1.2 s</span><span class="tag big" id="hudAngle">—</span></div>
+      <div class="view-toggle">
+        <button type="button" id="mode2d" aria-pressed="true">Top-down</button>
+        <button type="button" id="mode3d" aria-pressed="false">3D</button>
+        <button type="button" id="viewBtn">Show full pitch</button>
+        <button type="button" id="camBehind" hidden>Behind</button>
+        <button type="button" id="camSide" hidden>Side</button>
+        <button type="button" id="camMarker" hidden>Marker's view</button>
+      </div>
+      <span class="hint3d" id="hint3d" hidden>Drag to orbit · scroll or pinch to zoom</span>
+    </div>
+    <div class="card transport">
+      <button class="btn" id="prevFrame" type="button" aria-label="Step back">◀︎</button>
+      <button class="btn primary" id="playBtn" type="button">Play</button>
+      <button class="btn" id="nextFrame" type="button" aria-label="Step forward">▶︎</button>
+      <input type="range" id="scrub" min="0" max="20" step="0.01" value="0" aria-label="Time in clip">
+      <select id="speed" aria-label="Playback speed"><option value="0.25">¼ speed</option><option value="0.5" selected>½ speed</option><option value="1">Real time</option></select>
+      <span class="clock" id="clock">−1.20 s</span>
+    </div>
+    <div class="card trace">
+      <p class="eyebrow">Body-to-goal angle through the clip</p>
+      <svg id="trace" viewBox="0 0 640 150" role="img" aria-label="Body-to-goal angle over time"></svg>
+      <p class="hint">0° = chest square to goal, 180° = back to goal. The dashed line is the moment the ball arrives. Space plays and pauses, ← → step through frames.</p>
+    </div>
+    <section class="card" id="plan" aria-label="Training plan" hidden>
+      <div class="plan-head"><div><p class="eyebrow">Training plan</p><h2 style="font-size:22px" id="planTitle">—</h2></div>
+        <select id="planTeam" aria-label="Team"></select></div>
+      <div class="drills" id="drills"></div>
+      <p class="note">Built from each team's own receptions in these two matches; targets are starting points to check in the next fixtures. "Watch" plays a real example.</p>
+    </section>
+  </section>
+
+  <aside class="side">
+    <section class="card" aria-label="Selected reception">
+      <p class="eyebrow">This reception</p>
+      <div class="headline"><span class="deg" id="cDeg">—</span><span class="shape" id="cShape"></span></div>
+      <p class="sub" id="cSub"></p>
+      <div class="conf" id="cConf"></div>
+      <dl class="facts" id="facts"></dl>
+      <div class="outcomes" id="flags"></div>
+    </section>
+    <section class="card whatif" id="whatif" aria-label="What if" hidden>
+      <p class="eyebrow">What if…</p>
+      <label for="wDist">Goal-side marker distance <output id="wDistV">–</output></label>
+      <input type="range" id="wDist" min="0.5" max="16" step="0.5" value="5">
+      <div class="chips" id="wShape" role="group" aria-label="Receiver's body shape"></div>
+      <div class="duo"><div><small>Chance of playing forward, as it was</small><b id="wBase">–</b></div>
+        <div><small>With your change</small><b id="wNew">–</b></div></div>
+      <div id="wBars"></div>
+      <button class="btn" id="wReset" type="button" style="margin-top:8px">Back to what happened</button>
+      <p class="note">Re-predicted by the fitted shape and outcome models for this exact situation (position, pitch zone, pass length, match). These are model associations, not guarantees.</p>
+    </section>
+    <section class="card bars" aria-label="Your selection">
+      <div>
+        <p class="eyebrow">Your selection</p>
+        <h2 id="selTitle" style="font-size:22px">—</h2>
+      </div>
+      <div id="barsForward"></div>
+      <div id="barsBeat"></div>
+      <div id="barsLost"></div>
+      <p class="note">Raw shares for the receptions matching your filters. The project README reports estimates adjusted for pressure, defenders, position, pitch zone and pass length.</p>
+    </section>
+  </aside>
+</main>
+
+<section class="card defence" id="defence" aria-label="The defensive picture" hidden>
+  <p class="eyebrow">The defensive picture</p>
+  <h2 style="font-size:22px;margin-bottom:8px">How close the goal-side marker is, and what it does to the receiver</h2>
+  <div class="defence-grid">
+    <div><svg id="distChart" viewBox="0 0 560 260" role="img" aria-label="Back-to-goal share and forward play by marker distance"></svg>
+      <p class="note">Bars: share of receptions made back to goal. Line: share played forward. Raw shares from these receptions; click a bar to filter the list.</p></div>
+    <div><table class="tbl" id="teamTable"></table>
+      <p class="note">Per defending team: receptions they faced, how often the goal-side marker was within 3 m, and how often the receiver was closed or played forward. Two matches each, so treat team differences as descriptive.</p></div>
+  </div>
+</section>
+
+<script>/*__DATA__*/</script>
+<script>
+(() => {
+  const SHAPES = ["Facing forward", "Half-turned", "Back to goal"];
+  const VAR = { "Facing forward": "--fwd", "Half-turned": "--half", "Back to goal": "--back" };
+  const MARK = "#ffd34d";
+  const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+  const shapeOf = (a) => a < 60 ? SHAPES[0] : a < 120 ? SHAPES[1] : SHAPES[2];
+  const wrap = (a) => ((a + 180) % 360 + 360) % 360 - 180;
+  const $ = (id) => document.getElementById(id);
+  const BONES = [["lShoulder","rShoulder"],["lHip","rHip"],["lShoulder","lHip"],["rShoulder","rHip"],["lShoulder","lElbow"],["lElbow","lWrist"],
+    ["rShoulder","rElbow"],["rElbow","rWrist"],["lHip","lKnee"],["lKnee","lAnkle"],["rHip","rKnee"],["rKnee","rAnkle"]];
+
+  let DATA, CLIPS = [], BYID = {}, shown = [], cur = null, t = 0, playing = false, last = 0, full = false, mode = "2d";
+  let JI = {};
+  const active = new Set(SHAPES);
+  const cam = { yaw: 200, pitch: 22, dist: 13, follow: null };
+  let what = { d: null, shape: null };
+
+  function load() {
+    if (window.__RECEPTIONS__) return Promise.resolve(window.__RECEPTIONS__);
+    return fetch("data.json").then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); });
+  }
+  load().then((d) => { DATA = d; CLIPS = d.clips; init(); })
+    .catch(() => { $("list").innerHTML = '<p class="empty">No reception data found. Build this page with <code>python -m bodyshape.viewer</code>.</p>'; });
+
+  // ---- data access (flat arrays: positions dm, joints cm, ball [dm, dm, cm])
+  const pos = (f, i) => f && i >= 0 && f.p[2 * i] != null ? [f.p[2 * i] / 10, f.p[2 * i + 1] / 10] : null;
+  const joint = (J, n) => { const k = 3 * JI[n]; return J && J[k] != null ? [J[k] / 100, J[k + 1] / 100, J[k + 2] / 100] : null; };
+  const ballOf = (f) => f && f.b ? [f.b[0] / 10, f.b[1] / 10, (f.b[2] || 0) / 100] : null;
+  const lerpV = (p, q, a) => p && q ? p.map((v, k) => v + (q[k] - v) * a) : (p || q);
+  const lerpArr = (p, q, a) => p && q ? p.map((v, k) => v == null || q[k] == null ? (v ?? q[k]) : v + (q[k] - v) * a) : (p || q);
+  function lerpAngle(p, q, a) { if (p == null) return q; if (q == null) return p; return p + wrap(q - p) * a; }
+
+  function init() {
+    JI = Object.fromEntries(DATA.joints.map((n, i) => [n, i]));
+    CLIPS.forEach((c) => BYID[c.id] = c);
+    const chips = $("shapeChips");
+    SHAPES.forEach((s) => {
+      const b = document.createElement("button");
+      b.type = "button"; b.className = "chip"; b.setAttribute("aria-pressed", "true");
+      b.innerHTML = `<i class="dot" style="background:var(${VAR[s]})"></i>${s}`;
+      b.onclick = () => { active.has(s) ? active.delete(s) : active.add(s); b.setAttribute("aria-pressed", active.has(s)); refresh(); };
+      chips.appendChild(b);
+    });
+    [...new Set(CLIPS.map((c) => c.fixture))].forEach((f) => $("fMatch").add(new Option(f, f)));
+    const order = ["CB", "FB", "CM", "AM", "W", "CF"];
+    [...new Set(CLIPS.map((c) => c.position))].sort((a, b) => order.indexOf(a) - order.indexOf(b))
+      .forEach((p) => $("fPos").add(new Option({CB:"Centre-backs",FB:"Full-backs",CM:"Central midfield",AM:"Attacking midfield",W:"Wingers",CF:"Strikers"}[p] || p, p)));
+    if (!CLIPS.some((c) => c.ps)) $("fConf").hidden = true;
+    ["fPressure", "fOutcome", "fMatch", "fPos", "fSort", "fMark", "fConf"].forEach((id) => $(id).onchange = refresh);
+    $("fSearch").oninput = refresh;
+    $("randomBtn").onclick = () => shown.length && select(shown[Math.floor(Math.random() * shown.length)]);
+    $("playBtn").onclick = togglePlay;
+    $("prevFrame").onclick = () => step(-1);
+    $("nextFrame").onclick = () => step(1);
+    $("scrub").oninput = (e) => { t = +e.target.value; pause(); draw(); };
+    $("viewBtn").onclick = () => { full = !full; $("viewBtn").textContent = full ? "Zoom to receiver" : "Show full pitch"; draw(); };
+    $("mode2d").onclick = () => setMode("2d");
+    $("mode3d").onclick = () => setMode("3d");
+    $("camBehind").onclick = () => { Object.assign(cam, { yaw: 180, pitch: 18, dist: 12, follow: null }); draw(); };
+    $("camSide").onclick = () => { Object.assign(cam, { yaw: -90, pitch: 14, dist: 15, follow: null }); draw(); };
+    $("camMarker").onclick = () => { cam.follow = "marker"; draw(); };
+    orbitControls();
+    document.addEventListener("keydown", (e) => {
+      if (e.target.matches("input, select")) return;
+      if (e.code === "Space") { e.preventDefault(); togglePlay(); }
+      else if (e.key === "ArrowLeft") step(-1);
+      else if (e.key === "ArrowRight") step(1);
+      else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        e.preventDefault(); const i = shown.indexOf(cur); const j = i + (e.key === "ArrowDown" ? 1 : -1);
+        if (shown[j]) select(shown[j], true);
+      }
+    });
+    if (DATA.sim) initWhatIf();
+    if (DATA.drills && DATA.drills.length) initPlan();
+    new ResizeObserver(() => draw()).observe($("pitchWrap"));
+    matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { draw(); trace(); });
+    new MutationObserver(() => { draw(); trace(); }).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+    refresh();
+    initApp();
+    const fromLink = BYID[decodeURIComponent((location.hash.match(/r=([^&]+)/) || [])[1] || "")];
+    const start = fromLink || shown.find((c) => c.shape === "Half-turned" && c.forward && c.pressured) || shown[0];
+    if (start) select(start, true);
+  }
+
+  // ---- app shell: intro stories and the defensive picture, all computed from the clips themselves
+  const gsd = (c) => c.goalside == null ? 30 : c.goalside;
+  const share = (xs, f) => xs.length ? xs.filter(f).length / xs.length : 0;
+  function storyClip(kind) {
+    const sure = (c) => !c.ps || Math.max(...c.ps) >= 0.95;
+    const has3d = (c) => c.frames.filter((f) => f && f.m).length >= 15;
+    if (kind === "open") return CLIPS.find((c) => c.shape === "Half-turned" && c.forward && c.pressured && sure(c)) || CLIPS[0];
+    // a clearly tight but readable example: marker about 1.5 m away
+    return CLIPS.filter((c) => gsd(c) >= 1 && gsd(c) < 2 && c.shape === "Back to goal" && !c.forward && sure(c) && has3d(c))
+      .sort((a, b) => Math.abs(gsd(a) - 1.5) - Math.abs(gsd(b) - 1.5))[0] || CLIPS[0];
+  }
+  function resetFilters() {
+    ["fPressure", "fOutcome", "fMatch", "fPos", "fMark", "fConf", "fSearch"].forEach((id) => $(id).value = "");
+    SHAPES.forEach((s) => active.add(s)); [...$("shapeChips").children].forEach((b) => b.setAttribute("aria-pressed", "true"));
+    refresh();
+  }
+  function story(kind) {
+    resetFilters();
+    const c = storyClip(kind);
+    if (kind === "mark") { setMode("3d"); cam.follow = "marker"; }
+    else if (kind === "open") { setMode("3d"); Object.assign(cam, { yaw: 200, pitch: 22, dist: 13, follow: null }); }
+    else setMode("2d");
+    select(c, true);
+    const target = kind === "whatif" && !$("whatif").hidden ? $("whatif") : $("pitchWrap");
+    target.scrollIntoView({ block: "center", behavior: "smooth" });
+    target.classList.remove("flash"); void target.offsetWidth; target.classList.add("flash");
+  }
+  function initApp() {
+    const tight = CLIPS.filter((c) => gsd(c) < 3), free = CLIPS.filter((c) => gsd(c) >= 8);
+    const pc = (v) => `${Math.round(v * 100)}%`;
+    $("stMark").textContent = pc(share(tight, (c) => c.shape === "Back to goal"));
+    $("stMarkTxt").textContent = `of receivers had their back to goal with a goal-side marker within 3 m (${pc(share(free, (c) => c.shape === "Back to goal"))} with none within 8 m)`;
+    const half = CLIPS.filter((c) => c.shape === "Half-turned"), back = CLIPS.filter((c) => c.shape === "Back to goal");
+    $("stOpen").textContent = `${pc(share(half, (c) => c.forward))} vs ${pc(share(back, (c) => c.forward))}`;
+    $("stOpenTxt").textContent = "of receptions played forward when half-turned, against back to goal (raw shares)";
+    $("introText").textContent = `All ${CLIPS.length} analysed pass receptions from two A-League matches, with the receiver's and the marker's real body pose. Pick a story, or browse below.`;
+    document.querySelectorAll("[data-story]").forEach((b) => b.onclick = () => story(b.dataset.story));
+    try { if (localStorage.getItem("labIntroHidden") === "1") $("intro").hidden = true; } catch (e) {}
+    $("introClose").onclick = () => { $("intro").hidden = true; try { localStorage.setItem("labIntroHidden", "1"); } catch (e) {} };
+    defence();
+  }
+  function defence() {
+    $("defence").hidden = false;
+    const bins = [["< 1.5 m", 0, 1.5, "tight"], ["1.5–3 m", 1.5, 3, "tight"], ["3–5 m", 3, 5, "near"], ["5–8 m", 5, 8, "near"], ["8 m +", 8, 99, "free"]];
+    const rows = bins.map(([lab, lo, hi, f]) => { const xs = CLIPS.filter((c) => gsd(c) >= lo && gsd(c) < hi);
+      return { lab, f, n: xs.length, back: share(xs, (c) => c.shape === "Back to goal"), fwd: share(xs, (c) => c.forward) }; });
+    const W = 560, H = 260, L = 44, R = 12, T = 14, B = 40, bw = (W - L - R) / rows.length;
+    const y = (v) => T + (1 - v) * (H - T - B);
+    let svg = [0, 0.25, 0.5, 0.75].map((v) => `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/>
+      <text x="${L - 6}" y="${y(v) + 4}" text-anchor="end" font-size="11" fill="var(--muted)" font-family="var(--mono)">${v * 100}%</text>`).join("");
+    rows.forEach((r, i) => { const x = L + i * bw + bw * 0.18, w = bw * 0.64;
+      svg += `<g class="bin" data-filter="${r.f}" style="cursor:pointer"><rect x="${x}" y="${y(r.back)}" width="${w}" height="${y(0) - y(r.back)}" rx="3" fill="var(--back)"><title>${r.lab}: ${Math.round(r.back * 100)}% back to goal, ${Math.round(r.fwd * 100)}% forward (n=${r.n})</title></rect>
+        <text x="${x + w / 2}" y="${y(r.back) - 5}" text-anchor="middle" font-size="12" font-weight="600" fill="var(--ink)">${Math.round(r.back * 100)}%</text>
+        <text x="${x + w / 2}" y="${H - 22}" text-anchor="middle" font-size="12" fill="var(--ink-2)">${r.lab}</text>
+        <text x="${x + w / 2}" y="${H - 8}" text-anchor="middle" font-size="10.5" fill="var(--muted)" font-family="var(--mono)">n=${r.n}</text></g>`; });
+    const pts = rows.map((r, i) => `${L + i * bw + bw / 2},${y(r.fwd)}`).join(" ");
+    svg += `<polyline points="${pts}" fill="none" stroke="var(--fwd)" stroke-width="2.5"/>` +
+      rows.map((r, i) => `<circle cx="${L + i * bw + bw / 2}" cy="${y(r.fwd)}" r="4" fill="var(--fwd)"/>`).join("") +
+      `<text x="${W - R}" y="${T + 2}" text-anchor="end" font-size="12" fill="var(--fwd)" font-weight="600">— played forward</text>`;
+    $("distChart").innerHTML = svg;
+    $("distChart").querySelectorAll(".bin").forEach((g) => g.onclick = () => { $("fMark").value = g.dataset.filter; refresh();
+      $("list").scrollIntoView({ block: "nearest", behavior: "smooth" }); });
+    // defending team: the other side of the fixture
+    const defOf = (c) => { const [h, a] = c.fixture.split(" v "); return c.team === h ? a : h; };
+    const teams = [...new Set(CLIPS.map(defOf))].sort();
+    $("teamTable").innerHTML = `<thead><tr><th>Defending team</th><th>Receptions</th><th>Marker &lt;3 m</th><th>Back to goal</th><th>Forward allowed</th></tr></thead><tbody>` +
+      teams.map((tm) => { const xs = CLIPS.filter((c) => defOf(c) === tm);
+        return `<tr><td>${tm}</td><td>${xs.length}</td><td>${Math.round(share(xs, (c) => gsd(c) < 3) * 100)}%</td>
+          <td>${Math.round(share(xs, (c) => c.shape === "Back to goal") * 100)}%</td><td>${Math.round(share(xs, (c) => c.forward) * 100)}%</td></tr>`; }).join("") + "</tbody>";
+  }
+
+  function setMode(m) {
+    mode = m;
+    $("mode2d").setAttribute("aria-pressed", m === "2d"); $("mode3d").setAttribute("aria-pressed", m === "3d");
+    $("viewBtn").hidden = m === "3d";
+    ["camBehind", "camSide", "camMarker", "hint3d"].forEach((id) => $(id).hidden = m !== "3d");
+    $("pitchWrap").classList.toggle("is3d", m === "3d");
+    draw();
+  }
+
+  function filtered() {
+    const p = $("fPressure").value, o = $("fOutcome").value, m = $("fMatch").value, pos = $("fPos").value, mk = $("fMark").value, cf = $("fConf").value;
+    const gs = (c) => c.goalside == null ? 30 : c.goalside;
+    const sure = (c) => c.ps ? Math.max(...c.ps) : 1;
+    const q = $("fSearch").value.trim().toLowerCase();
+    let r = CLIPS.filter((c) => active.has(c.shape)
+      && (!p || (p === "pressured") === c.pressured)
+      && (!o || (o === "forward" && c.forward) || (o === "beat" && c.beat) || (o === "lost" && c.lost) || (o === "safe" && !c.forward && !c.lost))
+      && (!m || c.fixture === m) && (!pos || c.position === pos)
+      && (!mk || (mk === "tight" && gs(c) < 3) || (mk === "near" && gs(c) >= 3 && gs(c) < 8) || (mk === "free" && gs(c) >= 8))
+      && (!cf || (cf === "sure" && sure(c) >= 0.95) || (cf === "unsure" && sure(c) < 0.8))
+      && (!q || (c.player + " " + c.team).toLowerCase().includes(q)));
+    const s = $("fSort").value;
+    if (s === "angle") r.sort((a, b) => b.angle - a.angle);
+    else if (s === "open") r.sort((a, b) => (b.open_up ?? -999) - (a.open_up ?? -999));
+    else r.sort((a, b) => a.match - b.match || a.minute * 60 + a.second - (b.minute * 60 + b.second));
+    return r;
+  }
+
+  function refresh() {
+    shown = filtered();
+    $("countLabel").textContent = `${shown.length} of ${CLIPS.length} receptions`;
+    const list = $("list");
+    list.innerHTML = "";
+    if (!shown.length) { list.innerHTML = '<p class="empty">No receptions match. Turn a body shape back on or loosen a filter.</p>'; }
+    const frag = document.createDocumentFragment();
+    CLIPS.forEach((c) => c._el = null);
+    shown.forEach((c) => {
+      const b = document.createElement("button");
+      b.type = "button"; b.className = "item"; b.setAttribute("role", "option");
+      b.setAttribute("aria-current", c === cur);
+      b.innerHTML = `<span class="t">${c.minute}'${String(c.second).padStart(2, "0")}</span>
+        <span class="n">${c.player} <small>${c.team}</small></span>
+        <span class="angle-pill" style="background:var(${VAR[c.shape]})">${Math.round(c.angle)}°</span>`;
+      b.onclick = () => select(c);
+      c._el = b; frag.appendChild(b);
+    });
+    list.appendChild(frag);
+    stats();
+  }
+
+  function pct(n, d) { return d ? Math.round(100 * n / d) : 0; }
+  function stats() {
+    $("selTitle").textContent = `${shown.length} receptions`;
+    const groups = SHAPES.map((s) => ({ s, c: shown.filter((x) => x.shape === s) }));
+    const bars = (id, title, key) => {
+      $(id).innerHTML = `<h3>${title}</h3>` + groups.map(({ s, c }) => {
+        const k = c.filter((x) => x[key]).length, p = pct(k, c.length);
+        return `<div class="bar"><span>${s}</span><span class="track"><span class="fill" style="width:${p}%;background:var(${VAR[s]})"></span></span>
+          <span class="v">${c.length ? p + "%" : "–"} <small>n=${c.length}</small></span></div>`;
+      }).join("");
+    };
+    bars("barsForward", "Played the ball forward", "forward");
+    bars("barsBeat", "Beat at least one opponent", "beat");
+    bars("barsLost", "Lost the ball", "lost");
+  }
+
+  function select(c, scroll) {
+    if (cur && cur._el) cur._el.setAttribute("aria-current", "false");
+    cur = c; if (c._el) { c._el.setAttribute("aria-current", "true"); if (scroll) c._el.scrollIntoView({ block: "nearest" }); }
+    $("scrub").max = c.frames.length - 1;
+    t = DATA.offsets_s.findIndex((s) => s >= 0) - 6; if (t < 0) t = 0;
+    $("scrub").value = t;
+    what = { d: null, shape: null };
+    try { history.replaceState(null, "", "#r=" + encodeURIComponent(c.id)); } catch (e) {}
+    card(); whatIf(); trace(); draw(); play();
+  }
+
+  function card() {
+    const c = cur, color = `var(${VAR[c.shape]})`;
+    $("cDeg").textContent = `${Math.round(c.angle)}°`; $("cDeg").style.color = color;
+    $("cShape").textContent = c.shape; $("cShape").style.color = color;
+    const pressure = { no_pressure: "None", low_pressure: "Low", medium_pressure: "Medium", high_pressure: "High", very_high_pressure: "Very high" }[c.pressure] || c.pressure;
+    const next = c.end === "pass" ? `Pass${c.pass_dir ? ", " + c.pass_dir.replace("_", " ") : ""}` : (c.end || "").replace("_", " ");
+    $("cSub").textContent = `Body-to-goal angle at reception · ${c.fixture}, ${c.minute}'${String(c.second).padStart(2, "0")}`;
+    if (c.ps) {
+      const k = SHAPES.indexOf(c.shape);
+      $("cConf").innerHTML = `<div class="stack" role="img" aria-label="Shape probabilities given pose error">${SHAPES.map((s, i) =>
+        `<span style="width:${(c.ps[i] * 100).toFixed(1)}%;background:var(${VAR[s]})" title="${s} ${Math.round(c.ps[i] * 100)}%"></span>`).join("")}</div>
+        <p>${Math.round(c.ps[k] * 100)}% sure it is ${c.shape.toLowerCase()} once pose error is included (angle ±${c.sd}°).${c.ps[k] < 0.8 ? " Borderline: it could fall either side of the cut." : ""}</p>`;
+    } else $("cConf").innerHTML = "";
+    const rows = [["Player", `${c.player}`], ["Team", c.team],
+      ["Pressure (SkillCorner)", pressure], ["Nearest opponent", c.nearest != null ? `${c.nearest} m` : "–"],
+      ["Nearest goal-side opponent", c.goalside != null ? `${c.goalside} m` : "–"],
+      ["Turned towards goal in last 1 s", c.open_up != null ? `${c.open_up > 0 ? "+" : ""}${Math.round(c.open_up)}°` : "–"], ["Next action", next]];
+    $("facts").innerHTML = rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("");
+    $("flags").innerHTML = [["Played forward", c.forward, false], ["Beat an opponent", c.beat, false], ["Lost the ball", c.lost, true]]
+      .map(([k, v, bad]) => `<span class="flag ${v ? (bad ? "bad" : "yes") : ""}">${v ? "✓" : "–"} ${k}</span>`).join("");
+  }
+
+  // ---- what-if: the fitted shape and outcome models, re-evaluated in the browser
+  const sig = (x) => 1 / (1 + Math.exp(-x));
+  function predictFor(c, d, forced) {
+    const S = DATA.sim, dd = Math.max(0.2, Math.min(30, d)), lg = Math.log(dd + 0.5), tg = dd < 3 ? 1 : 0;
+    const e1 = c.se[0] + S.shape_coef.log_goalside[0] * lg + S.shape_coef.tight_goalside[0] * tg;
+    const e2 = c.se[1] + S.shape_coef.log_goalside[1] * lg + S.shape_coef.tight_goalside[1] * tg;
+    const z = 1 + Math.exp(e1) + Math.exp(e2), ps = [1 / z, Math.exp(e1) / z, Math.exp(e2) / z];
+    const base = c.oe + S.outcome_coef.log_goalside * lg + S.outcome_coef.tight_goalside * tg;
+    const pf = SHAPES.map((s) => sig(base + S.outcome_coef[s]));
+    const fwd = forced ? pf[SHAPES.indexOf(forced)] : ps.reduce((a, p, k) => a + p * pf[k], 0);
+    return { ps, fwd };
+  }
+  function initWhatIf() {
+    $("whatif").hidden = false;
+    const g = $("wShape");
+    [["Model's mix", null], ...SHAPES.map((s) => [s, s])].forEach(([label, s]) => {
+      const b = document.createElement("button");
+      b.type = "button"; b.className = "chip"; b.dataset.shape = s || "";
+      b.innerHTML = s ? `<i class="dot" style="background:var(${VAR[s]})"></i>${label}` : label;
+      b.onclick = () => { what.shape = s; whatIf(); };
+      g.appendChild(b);
+    });
+    $("wDist").oninput = (e) => { const v = +e.target.value; what.d = v >= 16 ? 30 : v; whatIf(); };
+    $("wReset").onclick = () => { what = { d: null, shape: null }; whatIf(); };
+  }
+  function whatIf() {
+    if (!DATA.sim || !cur || !cur.se) return;
+    const d0 = cur.goalside == null ? 30 : cur.goalside, d = what.d == null ? d0 : what.d;
+    $("wDist").value = Math.min(16, d >= 16 ? 16 : d);
+    $("wDistV").textContent = d >= 16 ? "none within 15 m" : `${d.toFixed(1)} m${what.d == null ? " (actual)" : ""}`;
+    [...$("wShape").children].forEach((b) => b.setAttribute("aria-pressed", (b.dataset.shape || null) === what.shape));
+    const base = predictFor(cur, d0, null), now = predictFor(cur, d, what.shape);
+    $("wBase").textContent = `${Math.round(base.fwd * 100)}%`;
+    const diff = Math.round((now.fwd - base.fwd) * 100);
+    $("wNew").innerHTML = `${Math.round(now.fwd * 100)}% <small class="${diff > 0 ? "delta-up" : diff < 0 ? "delta-down" : ""}" style="display:inline;font:500 13px var(--mono)">${diff > 0 ? "+" : ""}${diff}</small>`;
+    $("wBars").innerHTML = `<h3 style="font-size:16px;margin:4px 0">Likely body shape at this marker distance</h3>` + SHAPES.map((s, k) => {
+      const p = Math.round(now.ps[k] * 100);
+      return `<div class="bar"><span>${s}</span><span class="track"><span class="fill" style="width:${p}%;background:var(${VAR[s]})"></span></span><span class="v">${p}%</span></div>`;
+    }).join("");
+  }
+
+  // ---- training plan
+  function initPlan() {
+    $("plan").hidden = false;
+    const teams = [...new Set(DATA.drills.map((c) => c.team))];
+    teams.forEach((tm) => $("planTeam").add(new Option(tm, tm)));
+    $("planTeam").onchange = plan; plan();
+  }
+  const esc = (s) => String(s).replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[ch]));
+  function plan() {
+    const tm = $("planTeam").value;
+    $("planTitle").textContent = tm;
+    $("drills").innerHTML = DATA.drills.filter((c) => c.team === tm).map((c, i) => `<article class="drill">
+      <span class="side-tag ${c.side === "Attacking" ? "att" : "def"}">${esc(c.side)}</span>
+      <h3>${esc(c.title)}</h3><p style="color:var(--ink-2);margin-top:0">${esc(c.focus)}</p>
+      <p>${esc(c.evidence)}</p><p><b>Drill.</b> ${esc(c.setup)}</p>
+      <ul>${c.coaching_points.map((p) => `<li>${esc(p)}</li>`).join("")}</ul>
+      <p class="kpi">${esc(c.kpi)}</p>
+      <div class="ex">${c.examples.filter((id) => BYID[id]).map((id, k) => `<button class="btn" type="button" data-clip="${esc(id)}">Watch example ${k + 1}</button>`).join("")}</div>
+    </article>`).join("");
+    $("drills").querySelectorAll("[data-clip]").forEach((b) => b.onclick = () => {
+      select(BYID[b.dataset.clip], true); $("pitchWrap").scrollIntoView({ block: "nearest", behavior: "smooth" });
+    });
+  }
+
+  // ---- interpolation
+  function frameAt(tt) {
+    const f = cur.frames, i = Math.max(0, Math.min(f.length - 1, Math.floor(tt))), j = Math.min(f.length - 1, i + 1), a = tt - i;
+    return { A: f[i] || f[j], B: f[j] || f[i], a };
+  }
+  function arrivalPos() {
+    const f0 = cur.frames[DATA.offsets_s.findIndex((s) => s >= 0)] || cur.frames.find(Boolean);
+    return pos(f0, cur.receiver) || [0, 0];
+  }
+
+  function draw() { if (!cur) return; mode === "3d" ? draw3d() : draw2d(); hud(); }
+
+  function canvas() {
+    const cv = $("pitch"), wrapEl = $("pitchWrap"), dpr = window.devicePixelRatio || 1;
+    const W = wrapEl.clientWidth, H = wrapEl.clientHeight;
+    cv.width = W * dpr; cv.height = H * dpr;
+    const g = cv.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    return { g, W, H };
+  }
+
+  let hudAngle = null;
+  function hud() {
+    const ts = timeAt(t);
+    $("hudTime").textContent = Math.abs(ts) < 0.06 ? "Ball arrives" : `${ts > 0 ? "+" : "−"}${Math.abs(ts).toFixed(1)} s`;
+    $("hudAngle").textContent = hudAngle != null ? `${Math.round(hudAngle)}° · ${shapeOf(hudAngle)}` : "No pose this frame";
+    $("clock").textContent = `${ts >= 0 ? "+" : "−"}${Math.abs(ts).toFixed(2)} s`;
+    $("scrub").value = t;
+    playhead();
+  }
+
+  // ---- top-down view
+  function draw2d() {
+    const { g, W, H } = canvas();
+    const half = cur.half, wid = cur.width, rc = arrivalPos();
+    let vw, vh, cx, cy;
+    if (full) { vw = 2 * half + 6; vh = 2 * wid + 4; cx = 0; cy = 0; }
+    else { vw = 40; vh = 26; cx = Math.max(-half + vw / 2 - 3, Math.min(half - vw / 2 + 3, rc[0] + 6)); cy = Math.max(-wid + vh / 2 - 2, Math.min(wid - vh / 2 + 2, rc[1])); }
+    const s = Math.min(W / vw, H / vh);
+    const X = (x) => W / 2 + (x - cx) * s, Y = (y) => H / 2 - (y - cy) * s;
+    g.fillStyle = "#2d6a44"; g.fillRect(0, 0, W, H);
+    for (let k = -10; k < 10; k++) if (k % 2 === 0) { g.fillStyle = "#316f48"; g.fillRect(X(k * 5.5), 0, 5.5 * s, H); }
+    g.strokeStyle = "rgba(240,248,242,.78)"; g.lineWidth = Math.max(1.2, s * 0.12);
+    g.strokeRect(X(-half), Y(wid), 2 * half * s, 2 * wid * s);
+    g.beginPath(); g.moveTo(X(0), Y(wid)); g.lineTo(X(0), Y(-wid)); g.stroke();
+    g.beginPath(); g.arc(X(0), Y(0), 9.15 * s, 0, 2 * Math.PI); g.stroke();
+    [-1, 1].forEach((side) => {
+      g.strokeRect(X(side > 0 ? half - 16.5 : -half), Y(20.16), 16.5 * s, 40.32 * s);
+      g.strokeRect(X(side > 0 ? half - 5.5 : -half), Y(9.16), 5.5 * s, 18.32 * s);
+      g.fillStyle = "rgba(240,248,242,.9)"; g.fillRect(side > 0 ? X(half) : X(-half) - 0.25 * s * 8, Y(3.66), 0.25 * s * 8, 7.32 * s);
+    });
+    g.fillStyle = "rgba(240,248,242,.85)"; g.font = `600 ${Math.max(11, s * 0.9)}px ${css("--display") || "sans-serif"}`;
+    g.textAlign = "right"; g.fillText("ATTACKING →", W - 12, H - 12);
+
+    const { A, B, a } = frameAt(t);
+    hudAngle = null;
+    if (!A) return;
+    const k0 = Math.floor(t);
+    g.fillStyle = "rgba(255,255,255,.35)";
+    for (let k = Math.max(0, k0 - 6); k < k0; k++) { const fb = ballOf(cur.frames[k]); if (fb) { g.beginPath(); g.arc(X(fb[0]), Y(fb[1]), Math.max(1.5, s * 0.16), 0, 7); g.fill(); } }
+    const rad = Math.max(4.5, s * 0.55);
+    const n = A.p.length / 2;
+    for (let i = 0; i < n; i++) {
+      if (i === cur.receiver) continue;
+      const p = lerpV(pos(A, i), pos(B, i), a); if (!p) continue;
+      const mine = cur.mine[i];
+      g.beginPath(); g.arc(X(p[0]), Y(p[1]), rad, 0, 7);
+      g.fillStyle = mine ? "#f4f7f2" : "#1b2633"; g.fill();
+      g.lineWidth = 1.5; g.strokeStyle = mine ? "#1b2633" : "#f4f7f2"; g.stroke();
+      if (!full && cur.numbers[i] != null) { g.fillStyle = mine ? "#1b2633" : "#f4f7f2"; g.font = `600 ${Math.max(9, rad * 1.1)}px ${css("--display")}`;
+        g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(cur.numbers[i], X(p[0]), Y(p[1]) + 0.5); }
+    }
+    const rp = lerpV(pos(A, cur.receiver), pos(B, cur.receiver), a);
+    const mp = cur.marker >= 0 ? lerpV(pos(A, cur.marker), pos(B, cur.marker), a) : null;
+    if (mp && rp) {
+      const gap = Math.hypot(mp[0] - rp[0], mp[1] - rp[1]);
+      g.setLineDash([4, 4]); g.strokeStyle = MARK; g.lineWidth = 2;
+      g.beginPath(); g.arc(X(mp[0]), Y(mp[1]), rad * 1.9, 0, 7); g.stroke();
+      g.beginPath(); g.moveTo(X(mp[0]), Y(mp[1])); g.lineTo(X(rp[0]), Y(rp[1])); g.stroke(); g.setLineDash([]);
+      g.font = `600 ${Math.max(12, s * 1.0)}px ${css("--display")}`; g.textAlign = "left"; g.textBaseline = "bottom";
+      g.lineWidth = 3; g.strokeStyle = "rgba(10,20,14,.75)";
+      const lx = X(mp[0]) + rad * 2.1, ly = Y(mp[1]) - rad * 1.2, txt = `marker ${gap.toFixed(1)} m`;
+      g.strokeText(txt, lx, ly); g.fillStyle = MARK; g.fillText(txt, lx, ly);
+    }
+    if (rp) {
+      const [px, py] = rp, h = lerpAngle(A.h, B.h, a);
+      const goal = Math.atan2(0 - py, half - px) * 180 / Math.PI;
+      if (h != null) hudAngle = Math.abs(wrap(h - goal));
+      const col = hudAngle != null ? css(VAR[shapeOf(hudAngle)]) : "#ffffff";
+      g.setLineDash([6, 6]); g.strokeStyle = "rgba(240,248,242,.75)"; g.lineWidth = 1.5;
+      g.beginPath(); g.moveTo(X(px), Y(py)); g.lineTo(X(half), Y(0)); g.stroke(); g.setLineDash([]);
+      g.beginPath(); g.arc(X(px), Y(py), rad * 1.9, 0, 7); g.lineWidth = 2.5; g.strokeStyle = col; g.stroke();
+      const J = lerpArr(A.j, B.j, a);
+      const S = full ? 9 : 5;
+      if (J) {
+        const P = (nm) => { const v = joint(J, nm); return v ? [X(px) + v[0] * s * S, Y(py) - v[1] * s * S] : null; };
+        g.lineCap = "round";
+        BONES.forEach(([u, v]) => { const p1 = P(u), p2 = P(v); if (!p1 || !p2) return;
+          const torso = (u === "lShoulder" && v === "rShoulder") || (u === "lHip" && v === "rHip");
+          g.strokeStyle = torso ? col : "rgba(250,252,250,.92)"; g.lineWidth = torso ? 4 : 2.2;
+          g.beginPath(); g.moveTo(...p1); g.lineTo(...p2); g.stroke(); });
+        const nose = P("nose"); if (nose) { g.fillStyle = "#fff"; g.beginPath(); g.arc(...nose, 3, 0, 7); g.fill(); }
+      } else {
+        g.beginPath(); g.arc(X(px), Y(py), rad * 1.2, 0, 7); g.fillStyle = col; g.fill();
+      }
+      if (h != null) {
+        const L = full ? 9 : 6, hx = px + L * Math.cos(h * Math.PI / 180), hy = py + L * Math.sin(h * Math.PI / 180);
+        g.strokeStyle = col; g.lineWidth = 2;
+        const a1 = -goal * Math.PI / 180, delta = -wrap(h - goal) * Math.PI / 180;
+        g.beginPath(); g.arc(X(px), Y(py), 3.2 * s, a1, a1 + delta, delta < 0); g.stroke();
+        g.lineWidth = 4; g.beginPath(); g.moveTo(X(px), Y(py)); g.lineTo(X(hx), Y(hy)); g.stroke();
+        const ah = Math.atan2(Y(hy) - Y(py), X(hx) - X(px));
+        g.fillStyle = col; g.beginPath(); g.moveTo(X(hx) + 4 * Math.cos(ah), Y(hy) + 4 * Math.sin(ah));
+        g.lineTo(X(hx) - 12 * Math.cos(ah - 0.45), Y(hy) - 12 * Math.sin(ah - 0.45));
+        g.lineTo(X(hx) - 12 * Math.cos(ah + 0.45), Y(hy) - 12 * Math.sin(ah + 0.45)); g.closePath(); g.fill();
+      }
+    }
+    const bp = lerpV(ballOf(A), ballOf(B), a);
+    if (bp) { g.beginPath(); g.arc(X(bp[0]), Y(bp[1]), Math.max(3.5, s * 0.3), 0, 7); g.fillStyle = "#ffffff"; g.fill(); g.lineWidth = 1.5; g.strokeStyle = "#111"; g.stroke(); }
+  }
+
+  // ---- 3D view: a small perspective camera that orbits the receiver
+  function camera(W, H) {
+    const T = [...arrivalPos(), 0.9], y = cam.yaw * Math.PI / 180, p = cam.pitch * Math.PI / 180;
+    const eye = [T[0] + cam.dist * Math.cos(p) * Math.cos(y), T[1] + cam.dist * Math.cos(p) * Math.sin(y), T[2] + cam.dist * Math.sin(p)];
+    return lookAt(eye, T, W, H);
+  }
+  function lookAt(eye, T, W, H) {
+    const sub = (u, v) => [u[0] - v[0], u[1] - v[1], u[2] - v[2]], dot = (u, v) => u[0] * v[0] + u[1] * v[1] + u[2] * v[2];
+    const cross = (u, v) => [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+    const norm = (u) => { const l = Math.hypot(...u) || 1; return u.map((v) => v / l); };
+    const f = norm(sub(T, eye)), r = norm(cross(f, [0, 0, 1])), u = cross(r, f);
+    const F = H / (2 * Math.tan(25 * Math.PI / 180));
+    const toCam = (w) => { const d = sub(w, eye); return [dot(d, r), dot(d, u), dot(d, f)]; };
+    const proj = (c) => [W / 2 + F * c[0] / c[2], H / 2 - F * c[1] / c[2], c[2]];
+    return { toCam, proj, F, eye };
+  }
+  const NEAR = 0.3;
+  function clipPoly(cs) {           // Sutherland–Hodgman against the near plane, in camera space
+    const out = [];
+    for (let i = 0; i < cs.length; i++) {
+      const P = cs[i], Q = cs[(i + 1) % cs.length], pin = P[2] > NEAR, qin = Q[2] > NEAR;
+      if (pin) out.push(P);
+      if (pin !== qin) { const k = (NEAR - P[2]) / (Q[2] - P[2]); out.push(P.map((v, j) => v + (Q[j] - v) * k)); }
+    }
+    return out;
+  }
+  function draw3d() {
+    const { g, W, H } = canvas();
+    const { A, B, a } = frameAt(t);
+    const rp = A ? lerpV(pos(A, cur.receiver), pos(B, cur.receiver), a) : null;
+    const mp = A && cur.marker >= 0 ? lerpV(pos(A, cur.marker), pos(B, cur.marker), a) : null;
+    const eyeView = cam.follow === "marker" && rp && mp;
+    // marker's view: just behind and above the marker's head, looking past them at the receiver
+    let C;
+    if (eyeView) {
+      const dx = rp[0] - mp[0], dy = rp[1] - mp[1], L = Math.hypot(dx, dy) || 1;
+      C = lookAt([mp[0] - 3.2 * dx / L - 1.5 * dy / L, mp[1] - 3.2 * dy / L + 1.5 * dx / L, 3.0], [rp[0] + 1.5 * dx / L, rp[1] + 1.5 * dy / L, 0.9], W, H);
+    } else C = camera(W, H);
+    const half = cur.half, wid = cur.width;
+    const poly = (pts, fill) => { const c = clipPoly(pts.map(C.toCam)); if (c.length < 3) return;
+      g.beginPath(); c.forEach((q, i) => { const s = C.proj(q); i ? g.lineTo(s[0], s[1]) : g.moveTo(s[0], s[1]); }); g.closePath(); g.fillStyle = fill; g.fill(); };
+    const seg = (p, q) => { let a = C.toCam(p), b = C.toCam(q);
+      if (a[2] <= NEAR && b[2] <= NEAR) return null;
+      if (a[2] <= NEAR) a = a.map((v, j) => v + (b[j] - v) * (NEAR - a[2]) / (b[2] - a[2]));
+      else if (b[2] <= NEAR) b = b.map((v, j) => v + (a[j] - v) * (NEAR - b[2]) / (a[2] - b[2]));
+      return [C.proj(a), C.proj(b)]; };
+    const line = (p, q, color, w, dash) => { const s = seg(p, q); if (!s) return; g.strokeStyle = color; g.lineWidth = w;
+      g.setLineDash(dash || []); g.beginPath(); g.moveTo(s[0][0], s[0][1]); g.lineTo(s[1][0], s[1][1]); g.stroke(); g.setLineDash([]); };
+    const polyline = (pts, color, w) => { for (let i = 0; i < pts.length - 1; i++) line(pts[i], pts[i + 1], color, w); };
+    // sky and grass
+    const grd = g.createLinearGradient(0, 0, 0, H); grd.addColorStop(0, "#0f1a14"); grd.addColorStop(1, "#1d3527");
+    g.fillStyle = grd; g.fillRect(0, 0, W, H);
+    poly([[-half - 8, -wid - 8, 0], [half + 8, -wid - 8, 0], [half + 8, wid + 8, 0], [-half - 8, wid + 8, 0]], "#285f3d");
+    for (let k = -Math.ceil(half / 5.5); k < Math.ceil(half / 5.5); k++) if (k % 2 === 0)
+      poly([[k * 5.5, -wid, 0], [(k + 1) * 5.5, -wid, 0], [(k + 1) * 5.5, wid, 0], [k * 5.5, wid, 0]], "#2d6a44");
+    const LC = "rgba(240,248,242,.8)", lw = 1.6;
+    const rect = (x0, y0, x1, y1) => polyline([[x0, y0, 0], [x1, y0, 0], [x1, y1, 0], [x0, y1, 0], [x0, y0, 0]], LC, lw);
+    rect(-half, -wid, half, wid); line([0, -wid, 0], [0, wid, 0], LC, lw);
+    polyline([...Array(49)].map((_, i) => [9.15 * Math.cos(i * Math.PI / 24), 9.15 * Math.sin(i * Math.PI / 24), 0]), LC, lw);
+    [-1, 1].forEach((sd) => {
+      rect(sd * half, -20.16, sd * (half - 16.5), 20.16); rect(sd * half, -9.16, sd * (half - 5.5), 9.16);
+      const gx = sd * half, post = "rgba(250,252,250,.95)";
+      line([gx, -3.66, 0], [gx, -3.66, 2.44], post, 3); line([gx, 3.66, 0], [gx, 3.66, 2.44], post, 3);
+      line([gx, -3.66, 2.44], [gx, 3.66, 2.44], post, 3);
+      line([gx + sd * 1.5, -3.66, 0], [gx, -3.66, 2.44], "rgba(250,252,250,.35)", 1); line([gx + sd * 1.5, 3.66, 0], [gx, 3.66, 2.44], "rgba(250,252,250,.35)", 1);
+    });
+
+    hudAngle = null;
+    if (!A) return;
+    const h = lerpAngle(A.h, B.h, a);
+    let col = "#ffffff";
+    if (rp) {
+      const goal = Math.atan2(-rp[1], half - rp[0]) * 180 / Math.PI;
+      if (h != null) hudAngle = Math.abs(wrap(h - goal));
+      if (hudAngle != null) col = css(VAR[shapeOf(hudAngle)]);
+      line([rp[0], rp[1], 0.02], [half, 0, 0.02], "rgba(240,248,242,.7)", 1.5, [6, 6]);
+    }
+    if (rp && mp) {
+      line([mp[0], mp[1], 0.02], [rp[0], rp[1], 0.02], MARK, 2, [4, 4]);
+      const mid = C.toCam([(mp[0] + rp[0]) / 2, (mp[1] + rp[1]) / 2, 0.05]);
+      if (mid[2] > NEAR) { const s = C.proj(mid), txt = `marker ${Math.hypot(mp[0] - rp[0], mp[1] - rp[1]).toFixed(1)} m`;
+        g.font = `600 14px ${css("--display")}`; g.textAlign = "center"; g.textBaseline = "bottom";
+        g.lineWidth = 3; g.strokeStyle = "rgba(10,20,14,.8)"; g.strokeText(txt, s[0], s[1] - 4); g.fillStyle = MARK; g.fillText(txt, s[0], s[1] - 4); }
+    }
+    // everything standing on the pitch, drawn far to near
+    const items = [];
+    const n = A.p.length / 2;
+    for (let i = 0; i < n; i++) {
+      const p = lerpV(pos(A, i), pos(B, i), a); if (!p) continue;
+      const depth = C.toCam([p[0], p[1], 1])[2]; if (depth <= NEAR) continue;
+      items.push({ depth, draw: () => person(i, p) });
+    }
+    const bp = lerpV(ballOf(A), ballOf(B), a);
+    if (bp) { const depth = C.toCam(bp)[2]; if (depth > NEAR) items.push({ depth, draw: () => ball(bp) }); }
+    items.sort((u, v) => v.depth - u.depth).forEach((it) => it.draw());
+
+    function person(i, p) {
+      const isRec = i === cur.receiver, isMark = i === cur.marker;
+      const J = isRec ? lerpArr(A.j, B.j, a) : isMark ? lerpArr(A.m, B.m, a) : null;
+      // shadow
+      const sh = C.toCam([p[0], p[1], 0]); if (sh[2] > NEAR) { const s = C.proj(sh), r = C.F * 0.35 / sh[2];
+        g.fillStyle = "rgba(0,0,0,.25)"; g.beginPath(); g.ellipse(s[0], s[1], r, r * 0.35, 0, 0, 7); g.fill(); }
+      const mine = cur.mine[i], body = isRec ? col : isMark ? MARK : mine ? "#f4f7f2" : "#1b2633";
+      if (J) {
+        const P = (nm) => { const v = joint(J, nm); return v ? [p[0] + v[0], p[1] + v[1], v[2]] : null; };
+        const depth = C.toCam([p[0], p[1], 1])[2], w = Math.max(2, C.F * 0.09 / depth);
+        g.lineCap = "round";
+        BONES.forEach(([u, v]) => { const p1 = P(u), p2 = P(v); if (!p1 || !p2) return;
+          const torso = (u === "lShoulder" && v === "rShoulder") || (u === "lHip" && v === "rHip") || u.endsWith("Shoulder") && v.endsWith("Hip");
+          line(p1, p2, torso ? body : isRec ? "rgba(250,252,250,.95)" : "rgba(255,236,170,.95)", torso ? w * 1.5 : w); });
+        const ears = [P("lEar"), P("rEar")].filter(Boolean), nose = P("nose");
+        const hc = ears.length ? ears.reduce((s, e) => s.map((v, k) => v + e[k] / ears.length), [0, 0, 0]) : nose;
+        if (hc) { const c = C.toCam(hc); if (c[2] > NEAR) { const s = C.proj(c), r = Math.max(2.5, C.F * 0.11 / c[2]);
+          g.fillStyle = isRec ? "#ffffff" : MARK; g.beginPath(); g.arc(s[0], s[1], r, 0, 7); g.fill(); } }
+        if (isRec && h != null) {
+          const ls = P("lShoulder"), rs = P("rShoulder");
+          const c0 = ls && rs ? ls.map((v, k) => (v + rs[k]) / 2) : [p[0], p[1], 1.4];
+          const L = 1.6, tip = [c0[0] + L * Math.cos(h * Math.PI / 180), c0[1] + L * Math.sin(h * Math.PI / 180), c0[2]];
+          line(c0, tip, col, Math.max(2, w * 1.3));
+          const s = seg(c0, tip); if (s) { const ah = Math.atan2(s[1][1] - s[0][1], s[1][0] - s[0][0]);
+            g.fillStyle = col; g.beginPath(); g.moveTo(s[1][0] + 4 * Math.cos(ah), s[1][1] + 4 * Math.sin(ah));
+            g.lineTo(s[1][0] - 11 * Math.cos(ah - 0.45), s[1][1] - 11 * Math.sin(ah - 0.45));
+            g.lineTo(s[1][0] - 11 * Math.cos(ah + 0.45), s[1][1] - 11 * Math.sin(ah + 0.45)); g.closePath(); g.fill(); }
+          const ring = [...Array(33)].map((_, k) => [p[0] + 0.9 * Math.cos(k * Math.PI / 16), p[1] + 0.9 * Math.sin(k * Math.PI / 16), 0.02]);
+          polyline(ring, col, 2.5);
+        }
+        if (isMark) polyline([...Array(33)].map((_, k) => [p[0] + 0.9 * Math.cos(k * Math.PI / 16), p[1] + 0.9 * Math.sin(k * Math.PI / 16), 0.02]), MARK, 2);
+      } else {
+        const depth = C.toCam([p[0], p[1], 1])[2], w = Math.max(2.5, C.F * 0.22 / depth);
+        g.lineCap = "round";
+        line([p[0], p[1], 0.45], [p[0], p[1], 1.45], body, w);
+        line([p[0], p[1], 0.05], [p[0], p[1], 0.5], body, w * 0.6);
+        const hc = C.toCam([p[0], p[1], 1.7]); if (hc[2] > NEAR) { const s = C.proj(hc), r = Math.max(2, C.F * 0.12 / hc[2]);
+          g.fillStyle = body; g.beginPath(); g.arc(s[0], s[1], r, 0, 7); g.fill();
+          g.strokeStyle = mine ? "#1b2633" : "#f4f7f2"; g.lineWidth = 1; g.stroke(); }
+        if (isMark) polyline([...Array(33)].map((_, k) => [p[0] + 0.9 * Math.cos(k * Math.PI / 16), p[1] + 0.9 * Math.sin(k * Math.PI / 16), 0.02]), MARK, 2);
+        if (isRec) polyline([...Array(33)].map((_, k) => [p[0] + 0.9 * Math.cos(k * Math.PI / 16), p[1] + 0.9 * Math.sin(k * Math.PI / 16), 0.02]), col, 2.5);
+      }
+    }
+    function ball(bp) {
+      const sh = C.toCam([bp[0], bp[1], 0]); if (sh[2] > NEAR) { const s = C.proj(sh), r = C.F * 0.12 / sh[2];
+        g.fillStyle = "rgba(0,0,0,.35)"; g.beginPath(); g.ellipse(s[0], s[1], r, r * 0.4, 0, 0, 7); g.fill(); }
+      const k0 = Math.floor(t);
+      for (let k = Math.max(0, k0 - 6); k < k0; k++) { const fb = ballOf(cur.frames[k]); if (!fb) continue; const c = C.toCam(fb);
+        if (c[2] > NEAR) { const s = C.proj(c); g.fillStyle = "rgba(255,255,255,.35)"; g.beginPath(); g.arc(s[0], s[1], Math.max(1.5, C.F * 0.06 / c[2]), 0, 7); g.fill(); } }
+      const c = C.toCam(bp); const s = C.proj(c), r = Math.max(3, C.F * 0.11 / c[2]);
+      g.beginPath(); g.arc(s[0], s[1], r, 0, 7); g.fillStyle = "#fff"; g.fill(); g.lineWidth = 1.2; g.strokeStyle = "#111"; g.stroke();
+    }
+  }
+  function orbitControls() {
+    const el = $("pitchWrap"), ptrs = new Map(); let pinch = null;
+    el.addEventListener("pointerdown", (e) => { if (mode !== "3d" || e.target.closest("button")) return; el.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, [e.clientX, e.clientY]); });
+    el.addEventListener("pointermove", (e) => {
+      if (mode !== "3d" || !ptrs.has(e.pointerId)) return;
+      const prev = ptrs.get(e.pointerId); ptrs.set(e.pointerId, [e.clientX, e.clientY]);
+      if (ptrs.size === 2) { const [p, q] = [...ptrs.values()], d = Math.hypot(p[0] - q[0], p[1] - q[1]);
+        if (pinch) cam.dist = Math.max(2.5, Math.min(70, cam.dist * pinch / d)); pinch = d; }
+      else { cam.follow = null; cam.yaw -= (e.clientX - prev[0]) * 0.4; cam.pitch = Math.max(3, Math.min(88, cam.pitch + (e.clientY - prev[1]) * 0.3)); }
+      if (!playing) draw();
+    });
+    const up = (e) => { ptrs.delete(e.pointerId); if (ptrs.size < 2) pinch = null; };
+    el.addEventListener("pointerup", up); el.addEventListener("pointercancel", up);
+    el.addEventListener("wheel", (e) => { if (mode !== "3d") return; e.preventDefault();
+      cam.follow = null; cam.dist = Math.max(2.5, Math.min(70, cam.dist * Math.exp(e.deltaY * 0.001))); if (!playing) draw(); }, { passive: false });
+  }
+
+  function timeAt(tt) { const o = DATA.offsets_s, i = Math.floor(tt), j = Math.min(o.length - 1, i + 1); return o[i] + (o[j] - o[i]) * (tt - i); }
+
+  // ---- angle trace
+  let traceGeom = null;
+  function trace() {
+    if (!cur) return;
+    const svg = $("trace"), W = 640, H = 150, L = 40, R = 12, T = 10, B = 26;
+    const o = DATA.offsets_s, x = (s) => L + (s - o[0]) / (o[o.length - 1] - o[0]) * (W - L - R), y = (a) => T + a / 180 * (H - T - B);
+    traceGeom = { x };
+    const pts = cur.frames.map((f, i) => {
+      const p = pos(f, cur.receiver);
+      if (!f || f.h == null || !p) return null;
+      return [o[i], Math.abs(wrap(f.h - Math.atan2(-p[1], cur.half - p[0]) * 180 / Math.PI))];
+    });
+    let path = "", pen = false;
+    pts.forEach((p) => { if (!p) { pen = false; return; } path += `${pen ? "L" : "M"}${x(p[0]).toFixed(1)},${y(p[1]).toFixed(1)}`; pen = true; });
+    const band = (a0, a1, v) => `<rect x="${L}" y="${y(a0)}" width="${W - L - R}" height="${y(a1) - y(a0)}" fill="var(${v})" opacity=".13"/>`;
+    const grid = [0, 60, 120, 180].map((a) => `<line x1="${L}" x2="${W - R}" y1="${y(a)}" y2="${y(a)}" stroke="var(--line)"/>
+      <text x="${L - 6}" y="${y(a) + 4}" text-anchor="end" font-size="11" fill="var(--muted)" font-family="var(--mono)">${a}°</text>`).join("");
+    const ticks = [-1, -0.5, 0, 0.5, 1].map((s) => `<text x="${x(s)}" y="${H - 8}" text-anchor="middle" font-size="11" fill="var(--muted)" font-family="var(--mono)">${s > 0 ? "+" : ""}${s} s</text>`).join("");
+    const unc = cur.sd != null ? (() => { const k = DATA.offsets_s.findIndex((s) => s >= 0), p = pts[k]; if (!p) return "";
+      return `<rect x="${x(0) - 5}" y="${y(Math.max(0, p[1] - 2 * cur.sd))}" width="10" height="${y(Math.min(180, p[1] + 2 * cur.sd)) - y(Math.max(0, p[1] - 2 * cur.sd))}" rx="3" fill="var(--ink)" opacity=".18"><title>±2 SD from pose error</title></rect>`; })() : "";
+    svg.innerHTML = band(0, 60, "--fwd") + band(60, 120, "--half") + band(120, 180, "--back") + grid + ticks + unc +
+      `<line x1="${x(0)}" x2="${x(0)}" y1="${T}" y2="${H - B}" stroke="var(--ink-2)" stroke-dasharray="4 4"/>
+       <path d="${path}" fill="none" stroke="var(--ink)" stroke-width="2.2" stroke-linejoin="round"/>
+       ${pts.filter(Boolean).map((p) => `<circle cx="${x(p[0])}" cy="${y(p[1])}" r="2.6" fill="var(${VAR[shapeOf(p[1])]})"/>`).join("")}
+       <line id="ph" x1="0" x2="0" y1="${T}" y2="${H - B}" stroke="var(--focus)" stroke-width="2"/>`;
+    playhead();
+  }
+  function playhead() { const ph = document.getElementById("ph"); if (ph && traceGeom) { const xx = traceGeom.x(timeAt(t)); ph.setAttribute("x1", xx); ph.setAttribute("x2", xx); } }
+
+  // ---- playback
+  function frame(now) {
+    if (!playing) return;
+    const dt = (now - last) / 1000; last = now;
+    t += dt * 25 / 3 * +$("speed").value;
+    if (t >= cur.frames.length - 1) { t = cur.frames.length - 1; draw(); pause(); return; }
+    draw(); requestAnimationFrame(frame);
+  }
+  function play() {
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) { draw(); return; }
+    if (t >= cur.frames.length - 1) t = 0;
+    const was = playing; playing = true; $("playBtn").textContent = "Pause"; last = performance.now();
+    if (!was) requestAnimationFrame(frame);
+  }
+  function pause() { playing = false; $("playBtn").textContent = "Play"; }
+  function togglePlay() { playing ? pause() : play(); }
+  function step(d) { pause(); t = Math.max(0, Math.min(cur.frames.length - 1, Math.round(t) + d)); draw(); }
+})();
+</script>

@@ -67,17 +67,29 @@ Two pose matches keep defender scores noisy and the pressure and pathway results
 
 ## Reproduce it
 
-Python 3.9+ (tested to 3.15 on Linux, Windows, macOS), ~4 GB disk; data from SkillCorner's official sources.
+Python 3.9+ (tested to 3.15 on Linux, Windows, macOS); data from SkillCorner's official sources.
 
 ```bash
-git clone <this-repo-url> bodyshape && cd bodyshape
+git clone https://github.com/JerSG/Open-Up-Close-Down bodyshape && cd bodyshape
 python -m venv .venv && source .venv/bin/activate     # Windows: .venv\Scripts\activate
 pip install -r requirements.txt && pip install -e .
 pytest -q
-python -m bodyshape           # ~3 GB download once, then ~20 minutes
 ```
 
-`--skip-pitch-control` skips finding 8 and its 1.8 GB of tracking. `notebooks/quickstart.ipynb` runs in seconds on SkillCorner's pose sample. `bodyshape.orientation.torso_heading(player["joints"])` works on any SkillCorner pose frame.
+**Quick run (seconds):**
+
+```bash
+pip install -e ".[notebook]"
+jupyter notebook notebooks/quickstart.ipynb
+```
+
+**Full run (~3 GB download, ~20 minutes, ~4 GB disk):**
+
+```bash
+python -m bodyshape           # --skip-pitch-control skips finding 8 (saves 1.8 GB)
+```
+
+Then open `outputs/reception_lab.html`.
 
 ## Disclosure
 

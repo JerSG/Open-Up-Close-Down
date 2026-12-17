@@ -54,7 +54,7 @@ Defenders are told to "get tight"; attackers to "open up" before receiving. With
 
 ## Explore it
 
-The **Reception Lab** (`outputs/reception_lab.html`, one offline file) opens with three guided stories, then replays any reception top-down or in **3D** with both players' skeletons, the shape's certainty and the marker's gap. A **what-if** panel re-predicts it with the marker moved or the receiver turned. A defensive overview and each team's **training plan** complete it.
+The **Reception Lab** ([live demo](https://jersg.github.io/Open-Up-Close-Down/), or offline `outputs/reception_lab.html`) opens with three guided stories, then replays any reception top-down or in **3D** with both players' skeletons, the shape's certainty and the marker's gap. A **what-if** panel re-predicts it with the marker moved or the receiver turned. A defensive overview and each team's **training plan** complete it.
 
 ## Why it matters
 

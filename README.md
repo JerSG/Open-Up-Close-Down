@@ -1,6 +1,6 @@
 # Open Up, Close Down: body shape at the moment of reception
 
-*Analytics Cup 2.0 · Football · Defensive Positioning · SkillCorner A-League 2024/25 pose, tracking and events.*
+*Analytics Cup 2.0 · Football · Defensive Positioning* · **[Video (3 min)](https://youtu.be/x-NLVd2mYHo)** · **[Live demo](https://jersg.github.io/Open-Up-Close-Down/)**
 
 **Get goal-side within 3 m and 65% of receivers must turn their back on goal; that is how marking stops forward play.**
 
